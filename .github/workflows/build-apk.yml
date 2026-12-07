@@ -72,23 +72,19 @@ jobs:
           echo "--- installed ndk ---"
           ls "$ANDROID_SDK_ROOT/ndk" 2>/dev/null || true
 
-      - name: Ensure NDK 25.2.9519653
+      - name: Install NDK 25.2.9519653
         run: |
           set -e
           SDK="${ANDROID_SDK_ROOT}"
           REQUIRED=25.2.9519653
-          mkdir -p "$SDK/ndk"
-          if [ ! -d "$SDK/ndk/$REQUIRED" ]; then
-            AVAILABLE=$(ls "$SDK/ndk" 2>/dev/null | head -n1 || true)
-            if [ -n "$AVAILABLE" ]; then
-              echo "Reusing shipped NDK $AVAILABLE for $REQUIRED"
-              ln -sfn "$AVAILABLE" "$SDK/ndk/$REQUIRED"
-            else
-              yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$REQUIRED" || \
-              yes | "$SDK/tools/bin/sdkmanager" --install "ndk;$REQUIRED"
-            fi
+          if [ -d "$SDK/ndk/$REQUIRED" ]; then
+            echo "NDK $REQUIRED already installed"
+          else
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$REQUIRED" \
+              || yes | "$SDK/tools/bin/sdkmanager" --install "ndk;$REQUIRED"
           fi
           echo "ANDROID_NDK_HOME=$SDK/ndk/$REQUIRED" >> "$GITHUB_ENV"
+          echo "NDK installed:"; ls "$SDK/ndk"
 
       - name: Get LTW renderer (optional)
         run: |

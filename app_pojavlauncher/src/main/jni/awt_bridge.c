@@ -117,7 +117,10 @@ JNIEXPORT jintArray JNICALL Java_net_kdt_pojavlaunch_utils_JREUtils_renderAWTScr
     androidRgbArray = (*env)->NewIntArray(env, arrayLength);
     (*env)->SetIntArrayRegion(env, androidRgbArray, 0, arrayLength, rgbArray);
 
-    (*runtimeJNIEnvPtr_GRAPHICS)->ReleaseIntArrayElements(runtimeJNIEnvPtr_GRAPHICS, jreRgbArray, rgbArray, NULL);
+    /* The last argument is a jint mode, not a pointer: passing NULL only compiled
+       on old clang versions. JNI_ABORT drops the buffer without copying it back,
+       which is what is needed here since we only read the pixels. */
+    (*runtimeJNIEnvPtr_GRAPHICS)->ReleaseIntArrayElements(runtimeJNIEnvPtr_GRAPHICS, jreRgbArray, rgbArray, JNI_ABORT);
     // (*env)->DeleteLocalRef(env, androidRgbArray);
     // free(rgbArray);
     
