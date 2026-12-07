@@ -72,6 +72,10 @@ public class mcAccountSpinner extends AppCompatSpinner implements AdapterView.On
     /* Paint used to display the bottom bar, to show the login progress. */
     private final Paint mLoginBarPaint = new Paint();
 
+    /* Compact mode hides the "add account" pseudo-entry: the dashboard draws its own
+       account card and opens the auth picker from there instead. */
+    private boolean mCompactMode = false;
+
     /* When a login is performed in the background, we need to know where we are */
     private final static int MAX_LOGIN_STEP = 5;
     private int mLoginStep = 0;
@@ -164,7 +168,7 @@ public class mcAccountSpinner extends AppCompatSpinner implements AdapterView.On
 
     @Override
     public final void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-        if(position == 0){  // Add account button
+        if(position == 0 && !mCompactMode){  // Add account button
             if(mAccountList.size() > 1){
                 ExtraCore.setValue(ExtraConstants.SELECT_AUTH_METHOD, true);
             }
@@ -198,6 +202,16 @@ public class mcAccountSpinner extends AppCompatSpinner implements AdapterView.On
         if(accountFile.exists()) accountFile.delete();
         mAccountList.remove(position);
 
+        reloadAccounts(false, 0);
+    }
+
+    /**
+     * Turns the spinner into a plain avatar: the "add account" entry is hidden and the
+     * selected view only shows the skin head. Call it before the view is attached.
+     */
+    public void setCompactMode(boolean compact){
+        if(mCompactMode == compact) return;
+        mCompactMode = compact;
         reloadAccounts(false, 0);
     }
 
@@ -328,6 +342,7 @@ public class mcAccountSpinner extends AppCompatSpinner implements AdapterView.On
             View layout = getSelectedView();
             if(layout != null){
                 ExtendedTextView view = layout.findViewById(R.id.account_item);
+                if(view == null) return;
                 Bitmap bitmap = mSelectecAccount.getSkinFace();
                 if(bitmap != null) {
                     mHeadDrawable = new BitmapDrawable(getResources(), bitmap);
@@ -353,16 +368,23 @@ public class mcAccountSpinner extends AppCompatSpinner implements AdapterView.On
 
         @Override
         public View getDropDownView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
+            if(mCompactMode && position == 0) {
+                // Unused "add account" slot: collapse it so the dropdown starts on a real account
+                View collapsed = new View(parent.getContext());
+                collapsed.setLayoutParams(new android.widget.AbsListView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, 1));
+                return collapsed;
+            }
             if(convertView == null){
                 convertView = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_minecraft_account, parent, false);
             }
 
             ExtendedTextView textview = convertView.findViewById(R.id.account_item);
             ImageView deleteButton = convertView.findViewById(R.id.delete_account_button);
-            textview.setText(super.getItem(position));
+            textview.setText(mCompactMode ? "" : super.getItem(position));
 
             // Handle the "Add account section"
-            if(position == 0) {
+            if(position == 0 && !mCompactMode) {
                 textview.setCompoundDrawables(ResourcesCompat.getDrawable(parent.getResources(), R.drawable.ic_add, null), null, null, null);
                 deleteButton.setVisibility(View.GONE);
             }

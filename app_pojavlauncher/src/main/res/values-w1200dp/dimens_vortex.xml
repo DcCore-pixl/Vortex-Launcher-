@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Desktop-class / DeX displays: the reference 1552x894 mock lives here. -->
+    <dimen name="vx_rail_width">130dp</dimen>
+    <dimen name="vx_sidebar_width">380dp</dimen>
+    <dimen name="vx_topbar_height">80dp</dimen>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Vortex brand -->
+    <string name="vx_brand_name" translatable="false">Vortex Launcher</string>
+    <string name="vx_brand_version" translatable="false">v2</string>
+
+    <!-- Top navigation -->
+    <string name="vx_nav_dashboard">Dashboard</string>
+    <string name="vx_nav_instances">Instances</string>
+    <string name="vx_nav_mods">Mods</string>
+    <string name="vx_nav_packs">Packs</string>
+    <string name="vx_nav_servers">Servers</string>
+    <string name="vx_nav_resources">Resource\nPacks</string>
+    <string name="vx_nav_skins">Skins</string>
+    <string name="vx_nav_themes">Themes</string>
+    <string name="vx_nav_settings">Settings</string>
+
+    <!-- Dashboard -->
+    <string name="vx_welcome_back">Welcome back</string>
+    <string name="vx_player">Steve</string>
+    <string name="vx_ready_to_launch">Ready to launch</string>
+    <string name="vx_launch">Launch</string>
+    <string name="vx_featured_packs">Featured packs</string>
+    <string name="vx_news_updates">News &amp; updates</string>
+    <string name="vx_news_update">Update</string>
+    <string name="vx_news_patch_notes">Patch notes</string>
+    <string name="vx_news_view_all">View all news</string>
+    <string name="vx_featured_popular">Popular</string>
+    <string name="vx_featured_installs">%1$s downloads</string>
+    <string name="vx_install">Install</string>
+    <string name="vx_manage_profile">Manage profile</string>
+    <string name="vx_select_version_hint">Tap to pick a version or instance</string>
+
+    <!-- Skin / cape picker -->
+    <string name="vx_skin">Skin</string>
+    <string name="vx_outfit">Outfit</string>
+    <string name="vx_cape">Cape</string>
+    <string name="vx_armor">Armor</string>
+    <string name="vx_skin_selected">Skin color selected</string>
+
+    <!-- Placeholder content (replaced by live data when available) -->
+    <string name="vx_placeholder_pack_name" translatable="false">[Pack name]</string>
+    <string name="vx_placeholder_news_title" translatable="false">[News title]</string>
+    <string name="vx_placeholder_date" translatable="false">[DATE]</string>
+    <string name="vx_placeholder_downloads" translatable="false">[N]</string>
+    <string name="vx_coming_soon">This section is coming soon</string>
+</resources>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Vortex dashboard palette -->
+    <color name="vx_bg_deep">#08040F</color>
+    <color name="vx_bg_scrim">#3D070417</color>
+
+    <!-- Glass panels -->
+    <color name="vx_stroke_soft">#2A2352</color>
+
+    <!-- Accents -->
+    <color name="vx_violet">#7B5CFF</color>
+    <color name="vx_violet_light">#9B7BFF</color>
+    <color name="vx_nav_active">#2B1E63</color>
+    <color name="vx_cyan">#3FE0FF</color>
+
+    <!-- Text -->
+    <color name="vx_text_primary">#FFFFFF</color>
+    <color name="vx_text_secondary">#B4AED6</color>
+    <color name="vx_text_muted">#8A82BE</color>
+
+    <!-- Status dots -->
+    <color name="vx_dot_white">#E9EAFF</color>
+    <color name="vx_dot_red">#FF5C4D</color>
+    <color name="vx_dot_green">#6FCF4F</color>
+    <color name="vx_dot_blue">#4FA8FF</color>
+    <color name="vx_dot_orange">#FF9F1C</color>
+
+    <!-- Skin swatches -->
+    <color name="vx_skin_1">#F4E3D0</color>
+    <color name="vx_skin_2">#F3C89B</color>
+    <color name="vx_skin_3">#D99A6C</color>
+    <color name="vx_skin_4">#A9714B</color>
+</resources>
