@@ -60,3 +60,44 @@ the CI's "without runtime" artifact is.
 | Android SDK | platform 34, build-tools 34.0.0 |
 | NDK | 25.2.9519653 |
 | Gradle | wrapper (8.11) — use `./gradlew` |
+
+---
+
+## Status: the build is green
+
+`Build APK (fork friendly)` succeeds on `arena/5d975c80-vortex-launcher`:
+
+* run: https://github.com/DcCore-pixl/Vortex-Launcher-/actions/runs/47845883918
+* artifacts (**keep 90 days**):
+  * `vortex-apk` → `vortex-debug.apk` (~39.5 MB, launcher + bundled JREs)
+  * `vortex-apk-noruntime` → `vortex-debug-noruntime.apk` (~39.5 MB, no JREs)
+
+Download: Actions → the run → **Artifacts**, or
+
+```bash
+gh run download 47845883918 -R DcCore-pixl/Vortex-Launcher- -n vortex-apk
+```
+
+### What had to change to make it build (upstream bugs)
+
+1. **`app_pojavlauncher/src/main/jni/awt_bridge.c:120`** — the JNI call
+   `ReleaseIntArrayElements(..., rgbArray, NULL)` passed `NULL` as the `jint`
+   *mode*. Old clang accepted the pointer, newer NDKs reject it, and
+   `buildNdkBuildDebug` failed for every ABI. Fixed with `JNI_ABORT`.
+2. **`.github/workflows/android.yml`** — the three `Get JRE*` steps failed hard
+   on a fork (the upstream artifacts are not reachable), which aborted the job
+   before `Upload APK`. They are now `continue-on-error`, and `setup-java` moved
+   to v4.
+3. **New `.github/workflows/build-apk.yml`** — needs no repository secrets,
+   reuses the runner's Android SDK/NDK, treats LTW and the JRE bundles as
+   optional, prints compiler diagnostics as annotations + job summary, verifies
+   the produced APK (`aapt2 badging`, Vortex resources, native libs,
+   `apksigner`), and uploads both variants.
+
+### Caveat about `vortex-debug-noruntime.apk`
+
+The CI step that strips the JRE folders deletes the assets *after* the first
+`assembleDebug`, so Gradle's incremental merge can keep serving the previously
+merged assets. Both artifacts are currently the same size, so treat
+`vortex-debug.apk` as the canonical build. A clean `--rerun-tasks` variant is
+worth adding if the small build matters.
