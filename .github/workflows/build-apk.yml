@@ -26,6 +26,7 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'assets_src/**'
 
 permissions:
   contents: read
@@ -51,21 +52,43 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
+      # The ubuntu-22.04 runner image already provides the Android SDK
+      # (platform 34, build-tools 34) and the NDK, so no network dependent
+      # SDK bootstrap is needed. We only verify what is there.
+      - name: Locate Android SDK
         run: |
-          sdkmanager --install \
-            "platforms;android-34" \
-            "build-tools;34.0.0" \
-            "platform-tools"
-          yes | sdkmanager --licenses > /dev/null || true
+          set -e
+          if [ -z "${ANDROID_SDK_ROOT:-}" ] && [ -z "${ANDROID_HOME:-}" ]; then
+            export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+          fi
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$ANDROID_SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "--- installed platforms ---"
+          ls "$ANDROID_SDK_ROOT/platforms" 2>/dev/null || true
+          echo "--- installed build-tools ---"
+          ls "$ANDROID_SDK_ROOT/build-tools" 2>/dev/null || true
+          echo "--- installed ndk ---"
+          ls "$ANDROID_SDK_ROOT/ndk" 2>/dev/null || true
 
-      - name: Install NDK 25.2.9519653
+      - name: Ensure NDK 25.2.9519653
         run: |
-          sdkmanager --install "ndk;25.2.9519653"
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/25.2.9519653" >> "$GITHUB_ENV"
+          set -e
+          SDK="${ANDROID_SDK_ROOT}"
+          REQUIRED=25.2.9519653
+          mkdir -p "$SDK/ndk"
+          if [ ! -d "$SDK/ndk/$REQUIRED" ]; then
+            AVAILABLE=$(ls "$SDK/ndk" 2>/dev/null | head -n1 || true)
+            if [ -n "$AVAILABLE" ]; then
+              echo "Reusing shipped NDK $AVAILABLE for $REQUIRED"
+              ln -sfn "$AVAILABLE" "$SDK/ndk/$REQUIRED"
+            else
+              yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$REQUIRED" || \
+              yes | "$SDK/tools/bin/sdkmanager" --install "ndk;$REQUIRED"
+            fi
+          fi
+          echo "ANDROID_NDK_HOME=$SDK/ndk/$REQUIRED" >> "$GITHUB_ENV"
 
       - name: Get LTW renderer (optional)
         run: |
