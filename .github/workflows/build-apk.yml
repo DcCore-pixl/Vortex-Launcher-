@@ -71,6 +71,9 @@ jobs:
           ls "$ANDROID_SDK_ROOT/build-tools" 2>/dev/null || true
           echo "--- installed ndk ---"
           ls "$ANDROID_SDK_ROOT/ndk" 2>/dev/null || true
+          echo "--- sdkmanager candidates ---"
+          ls "$ANDROID_SDK_ROOT/cmdline-tools" 2>/dev/null || true
+          command -v sdkmanager || ls "$ANDROID_SDK_ROOT/tools/bin" 2>/dev/null || true
 
       - name: Install NDK 25.2.9519653
         run: |
@@ -80,8 +83,21 @@ jobs:
           if [ -d "$SDK/ndk/$REQUIRED" ]; then
             echo "NDK $REQUIRED already installed"
           else
-            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$REQUIRED" \
-              || yes | "$SDK/tools/bin/sdkmanager" --install "ndk;$REQUIRED"
+            SDKMGR="$(command -v sdkmanager || true)"
+            if [ -z "$SDKMGR" ]; then
+              for candidate in \
+                  "$SDK/cmdline-tools/latest/bin/sdkmanager" \
+                  "$SDK/cmdline-tools/bin/sdkmanager" \
+                  "$SDK/tools/bin/sdkmanager"; do
+                [ -x "$candidate" ] && SDKMGR="$candidate" && break
+              done
+            fi
+            if [ -z "$SDKMGR" ]; then
+              echo "::error::sdkmanager not found; cannot install NDK $REQUIRED"
+              exit 1
+            fi
+            echo "Using $SDKMGR"
+            yes | "$SDKMGR" --install "ndk;$REQUIRED"
           fi
           echo "ANDROID_NDK_HOME=$SDK/ndk/$REQUIRED" >> "$GITHUB_ENV"
           echo "NDK installed:"; ls "$SDK/ndk"
