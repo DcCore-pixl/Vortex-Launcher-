@@ -198,6 +198,30 @@ jobs:
           md5sum out/vortex-debug.apk > out/vortex-debug.apk.md5
           ls -lh out
 
+      - name: Inspect APK (integrity + dashboard resources)
+        if: steps.assemble.outputs.exit == '0'
+        run: |
+          APK=out/vortex-debug.apk
+          export PATH="$ANDROID_SDK_ROOT/build-tools/34.0.0:$PATH"
+          echo "### APK contents" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          aapt2 dump badging "$APK" | grep -E "package|launchable-activity|sdkVersion" || true
+          echo "--- vortex resources present ---"
+          unzip -l "$APK" | grep -cE "res/" || true
+          unzip -p "$APK" resources.arsc > /tmp/arsc 2>/dev/null || true
+          for probe in vortex_bg vortex_hero vortex_logo vx_bg_launch vx_ic_dashboard; do
+            if unzip -l "$APK" | grep -qi "$probe" || strings /tmp/arsc 2>/dev/null | grep -q "$probe"; then
+              echo "OK   $probe"
+            else
+              echo "MISS $probe"
+            fi
+          done
+          echo "--- native libs (arm64) ---"
+          unzip -l "$APK" | grep -E "lib/arm64-v8a/(libpojavexec|libexithook|liblinkerhook|liblwjgl)\.so" || true
+          echo "--- signature ---"
+          apksigner verify --print-certs "$APK" 2>&1 | head -5 || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Assemble APK without bundled runtimes
         if: steps.assemble.outputs.exit == '0'
         run: |
