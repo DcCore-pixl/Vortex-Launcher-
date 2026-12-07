@@ -6,7 +6,7 @@ import static net.kdt.pojavlaunch.Tools.shareLog;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
@@ -252,20 +252,25 @@ public class MainMenuFragment extends Fragment {
         applyRing(root, outfits, mSelectedOutfitSwatch);
     }
 
+    /**
+     * Swatches are drawn programmatically: a tinted oval plus an optional white ring.
+     * Using a GradientDrawable keeps the ring untinted, which a tinted layer-list
+     * could not guarantee.
+     */
     private void applyRing(View root, int[] ids, int selectedId) {
+        float density = getResources().getDisplayMetrics().density;
+        int ringWidth = Math.max(1, Math.round(2.5f * density));
         for(int id : ids) {
             View swatch = root.findViewById(id);
             if(swatch == null) continue;
             boolean selected = id == selectedId;
-            Drawable background = ContextCompat.getDrawable(requireContext(),
-                    selected ? R.drawable.vx_bg_swatch_selected : R.drawable.vx_bg_swatch);
-            if(background != null) {
-                background = background.mutate();
-                background.setTint(ContextCompat.getColor(requireContext(), colorForSwatch(id)));
-            }
-            swatch.setBackground(background);
-            swatch.setScaleX(selected ? 1.08f : 1f);
-            swatch.setScaleY(selected ? 1.08f : 1f);
+            GradientDrawable shape = new GradientDrawable();
+            shape.setShape(GradientDrawable.OVAL);
+            shape.setColor(ContextCompat.getColor(requireContext(), colorForSwatch(id)));
+            if(selected) shape.setStroke(ringWidth, ContextCompat.getColor(requireContext(), R.color.vx_text_primary));
+            swatch.setBackground(shape);
+            swatch.setScaleX(selected ? 1.02f : 1f);
+            swatch.setScaleY(selected ? 1.02f : 1f);
         }
     }
 
