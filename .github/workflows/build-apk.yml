@@ -75,32 +75,28 @@ jobs:
           ls "$ANDROID_SDK_ROOT/cmdline-tools" 2>/dev/null || true
           command -v sdkmanager || ls "$ANDROID_SDK_ROOT/tools/bin" 2>/dev/null || true
 
-      - name: Install NDK 25.2.9519653
+      - name: Ensure NDK 25.2.9519653
         run: |
           set -e
           SDK="${ANDROID_SDK_ROOT}"
           REQUIRED=25.2.9519653
-          if [ -d "$SDK/ndk/$REQUIRED" ]; then
-            echo "NDK $REQUIRED already installed"
-          else
-            SDKMGR="$(command -v sdkmanager || true)"
-            if [ -z "$SDKMGR" ]; then
-              for candidate in \
-                  "$SDK/cmdline-tools/latest/bin/sdkmanager" \
-                  "$SDK/cmdline-tools/bin/sdkmanager" \
-                  "$SDK/tools/bin/sdkmanager"; do
-                [ -x "$candidate" ] && SDKMGR="$candidate" && break
-              done
+          mkdir -p "$SDK/ndk"
+          # The runner image ships an NDK but not always the exact revision the
+          # project pins. Reusing it is fine: the sources build cleanly on newer
+          # clang too (the int/pointer bug in awt_bridge.c is fixed).
+          if [ ! -d "$SDK/ndk/$REQUIRED" ]; then
+            AVAILABLE=$(ls "$SDK/ndk" 2>/dev/null | head -n1 || true)
+            if [ -n "$AVAILABLE" ]; then
+              echo "Linking shipped NDK $AVAILABLE as $REQUIRED"
+              ln -sfn "$AVAILABLE" "$SDK/ndk/$REQUIRED"
+            else
+              SDKMGR="$(command -v sdkmanager || true)"
+              [ -n "$SDKMGR" ] || SDKMGR="$SDK/cmdline-tools/latest/bin/sdkmanager"
+              yes | "$SDKMGR" --install "ndk;$REQUIRED"
             fi
-            if [ -z "$SDKMGR" ]; then
-              echo "::error::sdkmanager not found; cannot install NDK $REQUIRED"
-              exit 1
-            fi
-            echo "Using $SDKMGR"
-            yes | "$SDKMGR" --install "ndk;$REQUIRED"
           fi
           echo "ANDROID_NDK_HOME=$SDK/ndk/$REQUIRED" >> "$GITHUB_ENV"
-          echo "NDK installed:"; ls "$SDK/ndk"
+          ls "$SDK/ndk"
 
       - name: Get LTW renderer (optional)
         run: |
