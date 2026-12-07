@@ -1,0 +1,183 @@
+name: Build APK (fork friendly)
+
+# One-click APK build for forks.
+#
+# Unlike the upstream "Android CI" workflow this one:
+#   * needs no repository secrets (no Google Play key, no CurseForge key),
+#   * treats the optional JRE / LTW downloads as optional,
+#   * can be started manually from the Actions tab ("Run workflow").
+#
+# Outputs, per run:
+#   vortex-debug.apk            - launcher + everything bundled that we could fetch
+#   vortex-debug-noruntime.apk  - launcher only, runtimes installed on device
+
+on:
+  workflow_dispatch:
+    inputs:
+      with_runtimes:
+        description: 'Also try to fetch the JRE bundles from the upstream CI (large, ~250 MB)'
+        type: boolean
+        required: false
+        default: true
+  push:
+    branches:
+      - 'arena/**'
+      - 'v3_openjdk'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Assemble debug APK
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+
+      - name: Set up JDK 21 (jar modules)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          sdkmanager --install \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "platform-tools"
+          yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Install NDK 25.2.9519653
+        run: |
+          sdkmanager --install "ndk;25.2.9519653"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/25.2.9519653" >> "$GITHUB_ENV"
+
+      - name: Get LTW renderer (optional)
+        run: |
+          cd app_pojavlauncher/libs
+          curl -fL --retry 3 -o ltw-release.aar \
+            https://github.com/PojavLauncherTeam/LTW/releases/latest/download/ltw-release.aar \
+            || echo "::warning::LTW aar unavailable - the opengles3_ltw renderer option will be hidden"
+
+      - name: Get JRE bundles (optional)
+        if: inputs.with_runtimes != 'false'
+        continue-on-error: true
+        uses: dawidd6/action-download-artifact@v9
+        with:
+          workflow: build.yml
+          path: app_pojavlauncher/src/main/assets/components/jre
+          workflow_conclusion: success
+          repo: PojavLauncherTeam/android-openjdk-build-multiarch
+          branch: buildjre8
+          name: jre8-pojav
+
+      - name: Get JRE 17 (optional)
+        if: inputs.with_runtimes != 'false'
+        continue-on-error: true
+        uses: dawidd6/action-download-artifact@v9
+        with:
+          workflow: build.yml
+          path: app_pojavlauncher/src/main/assets/components/jre-new
+          workflow_conclusion: success
+          repo: PojavLauncherTeam/android-openjdk-build-multiarch
+          branch: buildjre17-21
+          name: jre17-pojav
+
+      - name: Get JRE 21 (optional)
+        if: inputs.with_runtimes != 'false'
+        continue-on-error: true
+        uses: dawidd6/action-download-artifact@v9
+        with:
+          workflow: build.yml
+          path: app_pojavlauncher/src/main/assets/components/jre-21
+          workflow_conclusion: success
+          repo: PojavLauncherTeam/android-openjdk-build-multiarch
+          branch: buildjre17-21
+          name: jre21-pojav
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Generate locale list and build the jar modules
+        run: |
+          bash scripts/languagelist_updater.sh
+          gradle :jre_lwjgl3glfw:build --no-daemon
+          gradle :arc_dns_injector:jar :forge_installer:jar --no-daemon
+
+      - name: Set up JDK 17 (app)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Assemble debug APK
+        run: |
+          gradle :app_pojavlauncher:assembleDebug --no-daemon --stacktrace
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p out
+          cp app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk \
+             out/vortex-debug.apk
+          md5sum out/vortex-debug.apk > out/vortex-debug.apk.md5
+          ls -lh out
+
+      - name: Assemble APK without bundled runtimes
+        run: |
+          rm -rf app_pojavlauncher/src/main/assets/components/jre \
+                 app_pojavlauncher/src/main/assets/components/jre-new \
+                 app_pojavlauncher/src/main/assets/components/jre-21
+          gradle :app_pojavlauncher:assembleDebug --no-daemon
+          cp app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk \
+             out/vortex-debug-noruntime.apk
+          md5sum out/vortex-debug-noruntime.apk > out/vortex-debug-noruntime.apk.md5
+          ls -lh out
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vortex-apk
+          path: out/vortex-debug.*
+          if-no-files-found: error
+
+      - name: Upload APK without runtimes
+        uses: actions/upload-artifact@v4
+        with:
+          name: vortex-apk-noruntime
+          path: out/vortex-debug-noruntime.*
+          if-no-files-found: warn
+
+      - name: Build summary
+        if: always()
+        run: |
+          {
+            echo "## Vortex Launcher build"
+            echo ""
+            if [ -f out/vortex-debug.apk ]; then
+              echo "| artifact | size | md5 |"
+              echo "|---|---|---|"
+              for f in out/*.apk; do
+                [ -e "$f" ] || continue
+                echo "| \`$(basename "$f")\` | $(du -h "$f" | cut -f1) | \`$(md5sum "$f" | cut -d' ' -f1)\` |"
+              done
+            else
+              echo "Build did not produce an APK - see the log above."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
