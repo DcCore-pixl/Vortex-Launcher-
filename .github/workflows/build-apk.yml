@@ -151,10 +151,28 @@ jobs:
           java-version: '17'
 
       - name: Assemble debug APK
+        id: assemble
         run: |
-          gradle :app_pojavlauncher:assembleDebug --no-daemon --stacktrace
+          set +e
+          gradle :app_pojavlauncher:assembleDebug --no-daemon --stacktrace --warning-mode=all \
+            2>&1 | tee /tmp/build.log
+          status=${PIPESTATUS[0]}
+          echo "exit=$status" >> "$GITHUB_OUTPUT"
+          # surface compiler diagnostics where they are always retrievable
+          {
+            echo "## assembleDebug exit: $status"
+            echo "<details><summary>compiler / gradle output</summary>"
+            echo ""
+            echo '```'
+            grep -E "error:|warning:|FAILED|Execution failed|> " /tmp/build.log | tail -120 || tail -80 /tmp/build.log
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+        continue-on-error: true
 
       - name: Collect artifacts
+        if: steps.assemble.outputs.exit == '0'
         run: |
           mkdir -p out
           cp app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk \
@@ -163,6 +181,7 @@ jobs:
           ls -lh out
 
       - name: Assemble APK without bundled runtimes
+        if: steps.assemble.outputs.exit == '0'
         run: |
           rm -rf app_pojavlauncher/src/main/assets/components/jre \
                  app_pojavlauncher/src/main/assets/components/jre-new \
@@ -174,6 +193,7 @@ jobs:
           ls -lh out
 
       - name: Upload APK
+        if: steps.assemble.outputs.exit == '0'
         uses: actions/upload-artifact@v4
         with:
           name: vortex-apk
@@ -181,11 +201,16 @@ jobs:
           if-no-files-found: error
 
       - name: Upload APK without runtimes
+        if: steps.assemble.outputs.exit == '0'
         uses: actions/upload-artifact@v4
         with:
           name: vortex-apk-noruntime
           path: out/vortex-debug-noruntime.*
           if-no-files-found: warn
+
+      - name: Fail the job if no APK was produced
+        if: steps.assemble.outputs.exit != '0'
+        run: echo "::error::assembleDebug failed (see the job summary above)"
 
       - name: Build summary
         if: always()
